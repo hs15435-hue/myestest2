@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>闖關問答（四題組／可放大）</title>
+  <style>
+    :root{
+      --bg:#0f1226; --card:#171a36; --border:#2b2f5f; --good:#6be7a7; --bad:#ff6b6b; --muted:#cfd3ff;
+      --zoom: 1; /* 全站縮放倍率：1, 1.25, 1.5, 1.75, 2 */
+    }
+    html,body{height:100%;margin:0;background:var(--bg);color:#eef2ff;font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans TC", Arial;}
+    /* 讓縮放後仍能自動佔滿寬度：外層容器寬度用 1/zoom 抵消 transform */
+    .frame{width:100%}
+    .scale{
+      transform: scale(var(--zoom));
+      transform-origin: top left;
+      width: calc(100% / var(--zoom));
+    }
+    .wrap{max-width:980px;margin:0 auto;padding:16px;}
+    .card{background:linear-gradient(180deg,#1a1e3c,#12142d);border:1px solid var(--border);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:18px;}
+    .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .btn{background:#262b5a;border:1px solid #3b4184;color:#eef2ff;border-radius:14px;font-weight:700;padding:12px 16px;cursor:pointer}
+    .btn.big{font-size:18px;padding:16px 20px;border-radius:16px}
+    .pill{padding:8px 12px;border-radius:12px;border:1px solid var(--border);background:#1a1e3c}
+    .qbox{padding:16px;border-radius:12px;border:1px solid var(--border);background:#15183a}
+    .choices{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
+    @media(min-width:700px){.choices{grid-template-columns:1fr 1fr}}
+    .choice{background:#232861;border:1px solid #3a4090;padding:14px;border-radius:12px;text-align:left;cursor:pointer;font-size:18px}
+    .choice.correct{background:rgba(107,231,167,.16);border-color:#3ed18b}
+    .choice.wrong{background:rgba(255,107,107,.14);border-color:#ff6b6b}
+    .muted{color:var(--muted);opacity:.95}
+    .foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+    .hidden{display:none!important}
+    h1{margin:0 0 6px 0;font-size:24px;letter-spacing:.06em}
+    .big{font-size:22px;font-weight:800;line-height:1.45}
+    .num{font-weight:800}
+    /* 浮動控制列：放大倍率選單 */
+    .toolbar{
+      position: sticky; top: 0; z-index: 20; backdrop-filter: blur(6px);
+      background: rgba(15,18,38,.4); border-bottom: 1px solid #2b2f5f; padding: 8px 0; margin-bottom: 12px;
+    }
+  </style>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f1226">
+</head>
+<body>
+<div class="frame"><div class="scale">
+<div class="wrap">
+  <div class="toolbar">
+    <div class="row" style="justify-content:space-between">
+      <div class="pill">🔎 畫面倍率：
+        <select id="zoomSel" class="btn">
+          <option value="1">100%</option>
+          <option value="1.25">125%</option>
+          <option value="1.5" selected>150%</option>
+          <option value="1.75">175%</option>
+          <option value="2">200%</option>
+        </select>
+        <span class="muted">（快捷鍵：<b>+</b>/<b>-</b>）</span>
+      </div>
+      <div class="muted">提示：倍率會記住，上次怎麼調整，下次打開一樣大。</div>
+    </div>
+  </div>
+
+  <div id="screen-home" class="card">
+    <h1>闖關問答（四題組／可放大）</h1>
+    <p class="muted">本檔可離線使用。四組題庫：A「香草植物的小祕密」、B「生活中的香草魔法」、C「米的自然科學知識」、D「米的人文科學、社會文化知識」。</p>
+    <div class="qbox">
+      <div class="row">
+        <div class="pill">題組：
+          <select id="bank" class="btn">
+            <option value="A" selected>題組 A：香草植物的小祕密</option>
+            <option value="B">題組 B：生活中的香草魔法</option>
+            <option value="C">題組 C：米的自然科學知識</option>
+            <option value="D">題組 D：米的人文科學、社會文化知識</option>
+          </select>
+        </div>
+        <div class="pill">題數：
+          <select id="count" class="btn">
+            <option value="999" selected>全部</option>
+            <option value="5">5</option>
+          </select>
+        </div>
+        <div class="pill">出題順序：
+          <select id="shuffle" class="btn">
+            <option value="yes" selected>隨機</option>
+            <option value="no">照題庫</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="start" class="btn big">▶ 開始作答</button>
+      </div>
+    </div>
+    <div class="qbox">
+      <div class="muted">操作提示：點選答案或按數字 1–4；按「下一題」繼續。結果畫面會顯示得分與正確題數。</div>
+    </div>
+  </div>
+
+  <div id="screen-quiz" class="card hidden">
+    <div class="row" style="justify-content:space-between">
+      <div class="pill">題組 <span id="bankName">A</span>：<span id="bankTitle">香草植物的小祕密</span>｜第 <span id="idx" class="num">1</span>/<span id="total" class="num">5</span> 題</div>
+      <div class="row">
+        <div class="pill">得分：<span id="score" class="num">0</span></div>
+        <div class="pill">正確：<span id="right" class="num">0</span></div>
+      </div>
+    </div>
+    <div class="qbox">
+      <div id="qtext" class="big"></div>
+      <div id="choices" class="choices"></div>
+      <div id="explain" class="muted hidden" style="margin-top:8px"></div>
+      <div class="foot">
+        <div id="cat" class="muted"></div>
+        <button id="next" class="btn">下一題</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-result" class="card hidden" style="text-align:center">
+    <div class="big">🎉 作答完成！</div>
+    <p>你的分數：<span id="finalScore" class="num">0</span>；正確 <span id="finalRight" class="num">0</span> / <span id="finalTotal" class="num">0</span> 題。</p>
+    <div class="row" style="justify-content:center">
+      <button id="again" class="btn big">再玩一次</button>
+      <button id="home" class="btn">回首頁</button>
+    </div>
+  </div>
+</div>
+</div></div>
+
+<script>
+// ===== 題組 A：香草植物的小祕密 =====
+const bankA = [
+  { q:"香草植物大多有什麼特徵？", a:["葉子會發光","有特殊香氣","會移動","沒有葉子"], correct:1, ex:"香草植物的最大特徵是葉或莖含有芳香精油。", cat:"香草植物的小祕密" },
+  { q:"下列哪一種植物不是香草植物？", a:["薄荷","迷迭香","向日葵","羅勒"], correct:2, ex:"向日葵屬菊科，沒有明顯香氣，不屬香草類。", cat:"香草植物的小祕密" },
+  { q:"我們聞到香草的香味，是因為植物裡有什麼？", a:["果汁","精油","水分","土壤"], correct:1, ex:"香草的香氣來自植物體內的揮發性精油。", cat:"香草植物的小祕密" },
+  { q:"香草植物常被用在哪些地方？", a:["煮菜和泡茶","畫畫和遊戲","蓋房子","做玩具"], correct:0, ex:"香草常用於烹飪、泡茶與芳香用途。", cat:"香草植物的小祕密" },
+  { q:"下列哪一項照顧香草植物的方法是正確的？", a:["放在太陽下曬一整天不澆水","放在陰暗的角落不見光","適量日照、定期澆水","每天澆很多水"], correct:2, ex:"香草需要陽光與適度水分，保持通風最健康。", cat:"香草植物的小祕密" }
+];
+
+// ===== 題組 B：生活中的香草魔法 =====
+const bankB = [
+  { q:"薄荷常被用來做什麼？", a:["冰淇淋與牙膏","橡皮擦與鉛筆","玻璃與塑膠","玩具與拼圖"], correct:0, ex:"薄荷清涼香氣常見於食品與牙膏。", cat:"生活中的香草魔法" },
+  { q:"迷迭香的香氣可以幫助人什麼？", a:["睡得更好","提神與集中注意力","想哭","打噴嚏"], correct:1, ex:"迷迭香香氣有提神、提升專注力的效果。", cat:"生活中的香草魔法" },
+  { q:"如果想觀察香草植物的葉子構造，最好的方法是？", a:["用放大鏡仔細觀察葉脈與形狀","把葉子放進水裡一整天","用腳踩一踩看會不會香","把葉子丟掉"], correct:0, ex:"用放大鏡觀察葉脈、形狀與表面構造最有效。", cat:"生活中的香草魔法" },
+  { q:"下列哪一項是利用香草植物的環保做法？", a:["用香草做天然清潔劑","用塑膠瓶裝香草裝飾","把香草丟在馬路上","用香草當玩具丟來丟去"], correct:0, ex:"許多香草可用來自製天然清潔劑或驅蟲包。", cat:"生活中的香草魔法" },
+  { q:"哪一個 SDGs 永續發展目標與香草植物的栽種最有關係？", a:["消除飢餓（SDG 2）","水下生命（SDG 14）","氣候行動（SDG 13）","陸域生態（SDG 15）"], correct:3, ex:"栽種香草有助於土壤與生態保護，對應 SDG 15。", cat:"生活中的香草魔法" }
+];
+
+// ===== 題組 C：米的自然科學知識 =====
+const bankC = [
+  { q:"稻米是哪一類植物？", a:["蕨類植物","被子植物","裸子植物","苔蘚植物"], correct:1, ex:"稻米屬於禾本科的被子植物（開花結果）。", cat:"米的自然科學知識" },
+  { q:"稻米主要生長在什麼環境中？", a:["乾燥的沙地","高山岩地","溼潤的水田","寒冷的雪地"], correct:2, ex:"水稻需要溼潤的田區與穩定水位（旱稻除外）。", cat:"米的自然科學知識" },
+  { q:"稻米的主要養分是什麼？", a:["脂肪","蛋白質","維生素","澱粉"], correct:3, ex:"白米主要提供碳水化合物（澱粉）。", cat:"米的自然科學知識" },
+  { q:"稻子的哪一部分會變成我們吃的米？", a:["葉子","莖","果實（稻穀）","根"], correct:2, ex:"脫殼後的稻穀稱為米（糙米/白米）。", cat:"米的自然科學知識" },
+  { q:"在稻田中，農民常放入福壽螺或鴨子，是為了幫忙：", a:["讓稻子長高","吃掉害蟲或雜草","裝飾田裡更漂亮","測試水溫"], correct:1, ex:"鴨子會吃雜草與害蟲，減少農藥；福壽螺多為害，題幹可改為『田鴨』更精確。", cat:"米的自然科學知識" }
+];
+
+// ===== 題組 D：米的人文科學、社會文化知識 =====
+const bankD = [
+  { q:"臺灣人主要吃的是哪一種米？", a:["長粒香米","短粒蓬萊米","黑糯米","泰國香米"], correct:1, ex:"臺灣主食以短粒『蓬萊米』（稉稻）為主。", cat:"米的人文科學、社會文化知識" },
+  { q:"在傳統文化中，吃「飯」代表什麼意思？", a:["只是填飽肚子","表示生活安定、有收成","象徵懶惰","一種比賽活動"], correct:1, ex:"稻作社會以『米飯』象徵豐收與安定。", cat:"米的人文科學、社會文化知識" },
+  { q:"人們用米與香料一起煮成咖哩飯，它源自於哪一國的傳統美食？", a:["日本","印度","墨西哥","西班牙"], correct:1, ex:"咖哩起源印度；日本咖哩為後來發展的風味。", cat:"米的人文科學、社會文化知識" },
+  { q:"下列哪一項是由米製成的食物？", a:["饅頭","麵包","粽子","麵條"], correct:2, ex:"粽子以糯米為主材；饅頭/麵包/麵條多用小麥。", cat:"米的人文科學、社會文化知識" },
+  { q:"古人常說「粒粒皆辛苦」，這句話想告訴我們：", a:["米粒很難吃","吃飯要快一點","每粒米都得來不易，要珍惜食物","稻米很便宜"], correct:2, ex:"出自《憫農》，提醒人們珍惜糧食。", cat:"米的人文科學、社會文化知識" }
+];
+
+const titles = {
+  A: "香草植物的小祕密",
+  B: "生活中的香草魔法",
+  C: "米的自然科學知識",
+  D: "米的人文科學、社會文化知識"
+};
+
+// ===== 簡易引擎 =====
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+let order = [], idx = 0, right = 0, score = 0, active = 'A';
+
+// 放大倍率控制
+const zoomSel = document.getElementById('zoomSel');
+const ZKEY = 'quiz_zoom_factor_v1';
+function applyZoom(v){
+  document.documentElement.style.setProperty('--zoom', v);
+  try{ localStorage.setItem(ZKEY, String(v)); }catch(e){}
+}
+(function initZoom(){
+  let saved = null;
+  try{ saved = localStorage.getItem(ZKEY); }catch(e){}
+  const v = saved ? parseFloat(saved) : 1.5;
+  zoomSel.value = String(v);
+  applyZoom(v);
+})();
+zoomSel.addEventListener('change', e=> applyZoom(parseFloat(e.target.value)));
+window.addEventListener('keydown', (e)=>{
+  if(e.key==='+' || e.key==='='){ // 放大
+    const opts=[1,1.25,1.5,1.75,2]; let i=opts.indexOf(parseFloat(zoomSel.value)); if(i<opts.length-1){ i++; zoomSel.value=opts[i]; applyZoom(opts[i]); }
+  }else if(e.key==='-'){ // 縮小
+    const opts=[1,1.25,1.5,1.75,2]; let i=opts.indexOf(parseFloat(zoomSel.value)); if(i>0){ i--; zoomSel.value=opts[i]; applyZoom(opts[i]); }
+  }
+});
+
+document.getElementById('start').addEventListener('click', () => {
+  active = document.getElementById('bank').value;
+  const count = parseInt(document.getElementById('count').value, 10);
+  const shuffle = document.getElementById('shuffle').value === 'yes';
+  const {arr, title} = getBank(active);
+  order = arr.map((_,i)=>i);
+  if (shuffle) for(let i=order.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+  if (count !== 999) order = order.slice(0, Math.min(count, order.length));
+  idx = 0; right = 0; score = 0;
+  document.getElementById('bankName').textContent = active;
+  document.getElementById('bankTitle').textContent = title;
+  document.getElementById('total').textContent = order.length;
+  show('#screen-home', false); show('#screen-result', false); show('#screen-quiz', true);
+  render();
+});
+
+document.getElementById('next').addEventListener('click', next);
+document.getElementById('again').addEventListener('click', () => { show('#screen-result', false); show('#screen-home', true); });
+document.getElementById('home').addEventListener('click', () => { show('#screen-result', false); show('#screen-home', true); });
+
+function getBank(letter){
+  switch(letter){
+    case 'A': return {arr: bankA, title: titles.A};
+    case 'B': return {arr: bankB, title: titles.B};
+    case 'C': return {arr: bankC, title: titles.C};
+    case 'D': return {arr: bankD, title: titles.D};
+  }
+  return {arr: bankA, title: titles.A};
+}
+
+function render(){
+  const {arr} = getBank(active);
+  const it = arr[order[idx]];
+  document.getElementById('idx').textContent = String(idx+1);
+  document.getElementById('score').textContent = String(score);
+  document.getElementById('right').textContent = String(right);
+  document.getElementById('qtext').textContent = it.q;
+  document.getElementById('cat').textContent = it.cat ? ('分類：' + it.cat) : '';
+  document.getElementById('explain').classList.add('hidden');
+  const wrap = document.getElementById('choices'); wrap.innerHTML='';
+  it.a.forEach((text,i)=>{
+    const b=document.createElement('button');
+    b.className='choice'; b.textContent=`${'ABCD'[i]}. ${text}`;
+    b.addEventListener('click', ()=> choose(i,it,b));
+    wrap.appendChild(b);
+  });
+}
+
+function choose(i,it,btn){
+  const buttons = $$('.choice'); buttons.forEach(b=>b.disabled=true);
+  const c = it.correct;
+  if (i===c){ btn.classList.add('correct'); right += 1; score += 10; }
+  else { btn.classList.add('wrong'); buttons[c].classList.add('correct'); }
+  if (it.ex){ document.getElementById('explain').textContent = '解說：' + it.ex; document.getElementById('explain').classList.remove('hidden'); }
+}
+
+function next(){
+  const {arr} = getBank(active);
+  if (idx+1 >= order.length){
+    document.getElementById('finalScore').textContent = String(score);
+    document.getElementById('finalRight').textContent = String(right);
+    document.getElementById('finalTotal').textContent = String(order.length);
+    show('#screen-quiz', false); show('#screen-result', true);
+    return;
+  }
+  idx += 1; render();
+}
+
+function show(sel, visible){ const el=$(sel); if (visible===undefined) visible=true; el.classList.toggle('hidden', !visible); }
+
+// 鍵盤：1-4 選項、Enter/空白 下一題
+window.addEventListener('keydown', (e)=>{
+  if (document.getElementById('screen-quiz').classList.contains('hidden')) return;
+  if (e.key>='1' && e.key<='4'){
+    const i = parseInt(e.key,10)-1;
+    const buttons = $$('.choice');
+    if (buttons[i] && !buttons[i].disabled) buttons[i].click();
+  }
+  if (e.key===' ' || e.key==='Enter'){ e.preventDefault(); document.getElementById('next').click(); }
+});
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(console.error);
+  });
+}
+</script>
+</body>
+</html>

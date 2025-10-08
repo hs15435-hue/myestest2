@@ -1,0 +1,20 @@
+{
+  "name": "闖關問答（離線）",
+  "short_name": "闖關問答",
+  "start_url": "./quiz_4banks_zoom_pwa.html",
+  "display": "standalone",
+  "background_color": "#0f1226",
+  "theme_color": "#0f1226",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
